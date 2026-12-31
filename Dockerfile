@@ -15,7 +15,7 @@ RUN python scripts/get_models.py
 FROM python:3.14.10-slim-trixie AS runtime
 ARG VERSION=dev
 ENV PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH" VERSION=$VERSION HF_HUB_OFFLINE=1
-RUN useradd --system --uid 10001 --no-log-init voice && install -d -o voice /app/traces
+RUN useradd --system --uid 10001 --no-log-init waiter && install -d -o waiter /app/traces
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=models /app/models /app/models
