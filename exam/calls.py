@@ -80,18 +80,22 @@ class Caller:
 
     def _next(self, heard: str) -> str:
         self.slowly = "didn't get that" in heard
-        if "goodbye" in heard.lower() or self.again > 2:
+        if "goodbye" in heard.lower():
+            return ""
+        asked = bool(ASKS.search(heard))
+        if asked and not self.say and not self.late and self.case["end"] == "order":
+            if self.right(heard):
+                return "Yes, that's right."
+        if self.again > 2:  # nobody says it a fourth time
             return ""
         if self.slowly and self.last:
             self.again += 1
             return self.last
         if self.say:
             return self.say.pop(0)
-        if ASKS.search(heard):
+        if asked:
             if self.late:
                 return self.late.pop(0)
-            if self.case["end"] == "order" and self.right(heard):
-                return "Yes, that's right."
             self.again += 1
             if self.case["end"] != "order":
                 return "No. Forget it."

@@ -18,9 +18,10 @@ function add(list, className, ...parts) {
 }
 
 async function dial() {
-  // the browser takes our own voice out of the microphone: no echo, no self-interruption
+  // the browser takes our own voice out of the microphone: no echo, no self-interruption.
+  // But it must not "clean" the sound. Our ear was tested with real noise, and hears that better
   const microphone = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true },
   });
   const sound = new AudioContext();
   await sound.audioWorklet.addModule("worklet.js");

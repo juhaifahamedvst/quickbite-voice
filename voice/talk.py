@@ -7,7 +7,7 @@ from typing import Literal, Protocol
 from voice.match import dishes, words
 from voice.menu import fee, menu
 from voice.order import Slip, cents, changed, mark, spoken, too_many
-from voice.understand import Meaning, Reads, by_code, not_ours, thing
+from voice.understand import Meaning, Reads, at_least, by_code, not_ours, thing
 from voice.words import address, money, together
 
 HELLO = "Hello, this is QuickBite. You're talking to a computer. What would you like to eat?"
@@ -25,6 +25,7 @@ ALLERGY = (
 EMPTY = "Okay, I've crossed everything out. Nothing goes to the kitchen."
 BYE = "Goodbye."
 NOT_OURS = "I haven't found all of that on our menu."
+PERHAPS = "I'm not sure that I got all of that."
 LATER = "I can't hear you. I'll keep your order for ten minutes, so just call again. Goodbye."
 # spoken once, then kept: these cost no time in a call
 FIXED = (
@@ -41,6 +42,7 @@ FIXED = (
     BYE,
     NOT_OURS,
     LATER,
+    PERHAPS,
 )
 
 # The ear once made "a mortality" out of "a nut allergy". So other words count, too: "safe for".
@@ -178,6 +180,9 @@ class Talk:
             yield MOMENT  # from the store: it plays while the model thinks
             meaning = self.brain.read(low, slip, self.named)
         meaning = meaning or Meaning("unclear")
+        if meaning.kind in ("unclear", "person") and (perhaps := at_least(low, slip)):
+            yield PERHAPS
+            meaning = perhaps
         self.by.append(meaning.by)
         if meaning.kind == "person" and self.lost:  # the first time, it may be the ear's mistake
             yield from self._person("PERSON", low, PERSON)

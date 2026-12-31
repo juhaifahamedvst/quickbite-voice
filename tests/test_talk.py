@@ -115,6 +115,24 @@ def test_three_times_not_understood() -> None:
     assert one.end == "person" and kitchen.notes
 
 
+def test_a_half_understood_order_is_repeated_and_not_thrown_away() -> None:
+    one, _ = talk(Meaning("unclear", by="model"))
+    heard = say(one, "Two dalsips and one is other chai, please.")
+    assert heard.endswith(
+        "I'm not sure that I got all of that. Two dal soups and one masala chai. Anything else?"
+    )
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["A dal soup without coriander, please.", "Not a dal soup again!", "Is a dal soup fresh?"],
+)
+def test_but_never_if_a_word_could_turn_it_round(said: str) -> None:
+    one, _ = talk(Meaning("unclear", by="model"))
+    say(one, said)
+    assert not one.slip
+
+
 def test_a_garbled_question_gets_a_second_chance() -> None:
     """The ear wrote "It's rumok in the dal soup". The model thought that this was a complaint."""
     one, kitchen = talk(Meaning("person", by="model"), Meaning("person", by="model"))

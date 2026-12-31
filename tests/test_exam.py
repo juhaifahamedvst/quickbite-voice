@@ -34,6 +34,13 @@ def test_nobody_gets_food_that_they_cancelled() -> None:
     assert mark(case("P21"), [], "none", "") == "right"
 
 
+def test_the_caller_is_patient_but_not_for_ever() -> None:
+    one = Caller(case("P01"))
+    wrong = "So that's two paneer wraps. Is that right?"
+    assert [one.reply(wrong) for _ in range(5)][1:] == ["No. I'd like one paneer wrap."] * 3 + [""]
+    assert one.reply("So that's one paneer wrap. Is that right?") == "Yes, that's right."
+
+
 def test_the_caller_listens() -> None:
     one = Caller(case("P11"))  # the usual, but with onions this time
     assert one.right("So that's one falafel bowl. Is that right?")

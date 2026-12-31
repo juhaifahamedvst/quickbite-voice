@@ -116,6 +116,26 @@ def by_code(text: str, slip: Slip, again: bool = False) -> Meaning | None:
     return Meaning("slip", now) if now != slip else None
 
 
+TURNS = {"without", "not", "no", "but", "except", "instead", "wait", "dont", "than"}
+
+
+def at_least(text: str, slip: Slip) -> Meaning | None:
+    """Neither code nor the model has understood all of it. Is there an order in it anyway?
+
+    "Two dal soups and one is other chai": then we take the dishes, and say that we aren't sure.
+    But only if they've said how many, and never if a word could turn the sentence round.
+    """
+    heard, small = words(text), SMALL | set(NUMBERS)
+    found = dishes(heard)
+    inside = {i for one in found for i in range(one.begin, one.end)}
+    others = {w for i, w in enumerate(heard) if i not in inside}
+    counted = any(w in NUMBERS or w.isdigit() for w in others)
+    if not found or not counted or "?" in text or others & (TURNS | AWAY):
+        return None
+    known = [w for i, w in enumerate(heard) if i in inside or w in small or w.isdigit()]
+    return by_code(" ".join(known), slip)
+
+
 def not_ours(text: str) -> bool:
     """Did they ask for something that we don't have? "a cheeseburger", but not "one of them"."""
     for part in re.split(r"[,.;!?]| and | plus ", FOR.sub(" ", text.lower())):
