@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QuickBite Voice</title>
+    <link rel="icon" href="scooter.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>QuickBite Voice</h1>
+      <button id="logout" hidden>Log out</button>
+    </header>
+    <main>
+      <form id="login" hidden>
+        <label>Your number <input name="name" autocomplete="username" required /></label>
+        <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required /></label>
+        <button>Log in</button>
+      </form>
+      <section id="phone" hidden>
+        <p>A computer answers. Your voice isn't stored, only the words, for 30 days.</p>
+        <button id="call">Call</button>
+        <p id="state" role="status">Ready.</p>
+        <p id="slip" hidden></p>
+        <ol id="talk" aria-label="What was said"></ol>
+      </section>
+      <section id="kitchen" hidden>
+        <h2>Orders for Green Bowl</h2>
+        <ol id="orders"></ol>
+        <h2>Please call back</h2>
+        <ol id="notes"></ol>
+      </section>
+    </main>
+  </body>
+</html>

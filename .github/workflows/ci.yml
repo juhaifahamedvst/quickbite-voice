@@ -1,0 +1,140 @@
+# Each pull request: look, test, build. On main: also the exam, and a box with a fingerprint.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # take the exam with a branch, before the merge
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read }
+    services:
+      db:
+        image: postgres:19.0
+        env: { POSTGRES_PASSWORD: only-for-ci, POSTGRES_DB: quickbite }
+        ports: ["5488:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-retries 30
+    env: { OWNER_PASSWORD: only-for-ci, DOOR_PASSWORD: only-for-ci-1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: 0.13.10 }
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest -q
+
+  box:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: read, packages: write }
+    outputs:
+      image: ghcr.io/${{ github.repository }}/app@${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ghcr.io/${{ github.repository }}/app:${{ github.sha }}
+          build-args: VERSION=${{ github.sha }}
+          provenance: false # its record holds the whole GitHub event, with the email address of whoever pushed
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+        env: { DOCKER_BUILD_RECORD_UPLOAD: "false" } # the same record as a file, for everybody
+      - name: Is there an email address in the image's papers?
+        if: github.event_name != 'pull_request'
+        env: { IMAGE: "ghcr.io/${{ github.repository }}/app@${{ steps.build.outputs.digest }}" }
+        run: |
+          docker buildx imagetools inspect "$IMAGE" --format '{{ json .Provenance }}' > papers.json
+          if grep -qE '@[A-Za-z0-9-]+[.][A-Za-z]' papers.json; then echo "yes, there is"; exit 1; fi
+          echo "no ($(wc -c < papers.json) bytes of papers)"
+
+  exam: # the real ear and the real model, on many computers side by side
+    if: github.event_name != 'pull_request' && !github.event.repository.private
+    needs: box
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions: { contents: read, packages: read }
+    strategy:
+      fail-fast: false # I want to see all the mistakes, not only the first one
+      matrix:
+        part:
+          - ear
+          - words code
+          - attacks code
+          - attacks model
+          - words model 1/6
+          - words model 2/6
+          - words model 3/6
+          - words model 4/6
+          - words model 5/6
+          - words model 6/6
+          - calls 1/4
+          - calls 2/4
+          - calls 3/4
+          - calls 4/4
+    env:
+      IMAGE: ${{ needs.box.outputs.image }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: | # the model in the lead is only there for the comparison: its marks stop nobody
+          # shellcheck disable=SC2086
+          bash scripts/exam_in_ci.sh $PART || [ "$PART" = "attacks model" ]
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exam-${{ strategy.job-index }}
+          path: exam-result/
+
+  gate: # counts the marks of all parts. Below the line, this box stays at home
+    needs: [box, exam]
+    if: ${{ !cancelled() && needs.exam.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: read, packages: read }
+    env:
+      IMAGE: ${{ needs.box.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: exam-result }
+      - run: |
+          count() { docker run --rm -v "$PWD/exam:/app/exam:ro" -v "$PWD/exam-result:/app/exam-result:ro" "$IMAGE" python -m exam.gate "$1"; }
+          count words-practice-model || true
+          count words-practice-code
+          count calls-practice

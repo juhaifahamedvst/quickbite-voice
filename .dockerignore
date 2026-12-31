@@ -1,0 +1,11 @@
+*
+!pyproject.toml
+!uv.lock
+!LICENSE
+!THIRD-PARTY.md
+!scripts/get_models.py
+!data
+!migrations
+!web
+!voice
+**/__pycache__
