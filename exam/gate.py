@@ -8,6 +8,7 @@ import json
 import sys
 
 from exam.calls import cases
+from exam.phone import middle_and_worst
 from exam.words import RESULTS
 
 RIGHT = 0.8  # at least this share of all calls
@@ -23,9 +24,8 @@ def main(name: str) -> int:
     wanted = {one["id"] for one in cases(name.split("-")[1])}
     if missing := wanted - {row["id"] for row in rows}:
         print("never called:", " ".join(sorted(missing)))
-    waits = sorted(wait for row in rows for wait in row["waits"]) or [0]
-    print(f"half of the answers begin within {waits[len(waits) // 2]:.1f} s,"
-          f" 95 of 100 within {waits[int(len(waits) * 0.95)]:.1f} s")  # fmt: skip
+    for text, key in (("first sound", "waits"), ("first real answer", "answers")):
+        print(f"{text}: {middle_and_worst([one for row in rows for one in row.get(key, [])])}")
     right = sum(row["mark"] == "right" for row in rows)
     wrong = sum(row["mark"].startswith("WRONG") for row in rows)
     passed = right >= RIGHT * len(wanted) and wrong <= WRONG and not missing

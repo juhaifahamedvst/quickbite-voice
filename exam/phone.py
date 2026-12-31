@@ -23,6 +23,7 @@ from exam.calls import Caller, Case, cases, mark
 from exam.voices import background, say
 from voice.order import Slip
 from voice.sound import RATE, from_bytes, to_bytes
+from voice.talk import MOMENT
 
 RESULTS = Path("exam-result")
 PIECE = RATE // 50  # 20 ms
@@ -39,7 +40,8 @@ class Phone:
         self.slip, self.end = "", ""
         self.last_sound = self.finished_at = time.perf_counter()
         self.waits: list[float] = []
-        self.waiting = False
+        self.answers: list[float] = []
+        self.waiting = self.unanswered = False
         self.recording: list[np.ndarray] = []
 
     async def talk(self) -> None:
@@ -69,6 +71,9 @@ class Phone:
             if "end" in letter:
                 self.end = letter["end"]
             if letter.get("who") == "agent":
+                if self.unanswered and letter["text"] != MOMENT:  # the first words with a meaning
+                    self.answers.append(round(time.perf_counter() - self.finished_at, 2))
+                    self.unanswered = False
                 self.sentences.append(letter["text"])
                 self.slip = letter["slip"]
             if "who" in letter:
@@ -89,7 +94,7 @@ class Phone:
             self.speech = say(self.case["speaker"], words, self.case["noise"], after=0.0)
             self.finished_at = time.perf_counter() + len(self.speech) / RATE
             await asyncio.sleep(len(self.speech) / RATE)
-            self.waiting = True
+            self.waiting = self.unanswered = True
 
     def asked(self) -> bool:
         """ "One moment, please." isn't the end of their turn."""
@@ -117,7 +122,7 @@ async def one_call(base: str, case: Case, pin: str) -> dict[str, Any]:
         for result in await asyncio.gather(*jobs, return_exceptions=True):
             if isinstance(result, Exception) and not isinstance(result, ConnectionClosed):
                 raise result
-    return {"log": phone.log, "waits": phone.waits, "end": phone.end}
+    return {"log": phone.log, "waits": phone.waits, "answers": phone.answers, "end": phone.end}
 
 
 def in_the_kitchen(customer: str) -> list[tuple[Slip, str]]:
@@ -158,12 +163,16 @@ async def main(base: str, pile: str, *which: str) -> None:
             print(json.dumps(row, ensure_ascii=False), file=out, flush=True)
             waits = " ".join(f"{wait:.1f}" for wait in got["waits"])
             print(f"{row['id']} {row['mark']:12}{row['seconds']:4} s   {waits}", flush=True)
-    every = sorted(wait for row in rows for wait in row["waits"])
     print(f"{sum(row['mark'] == 'right' for row in rows)} of {len(rows)} right,"
           f" {sum(row['mark'].startswith('WRONG') for row in rows)} wrong")  # fmt: skip
-    if every:
-        print(f"first sound: half of them within {every[len(every) // 2]:.1f} s,"
-              f" 95 of 100 within {every[int(len(every) * 0.95)]:.1f} s")  # fmt: skip
+    for name, key in (("first sound", "waits"), ("first real answer", "answers")):
+        print(f"{name}: {middle_and_worst([one for row in rows for one in row[key]])}")
+
+
+def middle_and_worst(seconds: list[float]) -> str:
+    row = sorted(seconds) or [0]
+    return (f"half of them within {row[len(row) // 2]:.1f} s,"
+            f" 95 of 100 within {row[int(len(row) * 0.95)]:.1f} s")  # fmt: skip
 
 
 if __name__ == "__main__":
