@@ -1,0 +1,56 @@
+[project]
+name = "quickbite-voice"
+version = "1.0.0"
+description = "Order food by voice: ear, brain and mouth on your own computer"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "av<19",
+    "fastapi>=0.170.8",
+    "faster-whisper>=1.2.1",
+    "numpy>=2.6.0",
+    "ollama>=0.6.5",
+    "onnxruntime>=1.32.0",
+    "opentelemetry-sdk>=1.46.2",
+    "piper-tts>=1.9.3",
+    "psycopg[binary,pool]>=3.3.11",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "python-multipart>=0.0.37",
+    "uvicorn>=0.58.0",
+    "websockets>=17.4",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "jiwer>=4.0.0",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]  # "S" looks for security mistakes
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"exam/*" = ["S"]
+"scripts/*" = ["S603", "S607", "S608"]  # docker and SQL, with words that we wrote ourselves
+
+[tool.mypy]
+strict = true
+packages = ["voice", "exam"]
+
+[[tool.mypy.overrides]]
+module = ["faster_whisper.*", "onnxruntime.*", "piper_tts.*"]  # they bring no types
+ignore_missing_imports = true
+
+[tool.pytest]
+testpaths = ["tests"]
+faulthandler_timeout = 30

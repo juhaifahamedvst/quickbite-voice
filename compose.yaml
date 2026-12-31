@@ -1,0 +1,13 @@
+# For developing: only the database. The program runs in your terminal.
+name: quickbite
+services:
+  db:
+    image: postgres:19.0
+    environment: { POSTGRES_PASSWORD: "${OWNER_PASSWORD}", POSTGRES_DB: quickbite }
+    ports: ["127.0.0.1:5488:5432"]
+    volumes: ["shop:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "quickbite"]
+      interval: 5s
+volumes:
+  shop:

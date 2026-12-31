@@ -1,0 +1,70 @@
+"""What code reads by itself, and what it must leave to the model."""
+
+import pytest
+
+from voice.match import dishes, words
+from voice.order import from_written, written
+from voice.understand import by_code, from_line, not_ours
+
+
+@pytest.mark.parametrize(
+    ("heard", "meant"),
+    [
+        ("No, I'll take a mizala chai.", ["masala chai"]),
+        ("Two penny wraps please", []),  # paneer? We don't guess, we ask
+        ("Make that two dalsoupes.", ["dal soup"]),
+        ("two summers a plates to share", ["samosa plate"]),
+        ("The same as last time, please.", []),  # with a lower line, this is a samosa plate
+        ("My daughter has a mortality.", []),
+        ("I'd like a nice family dinner", []),
+    ],
+)
+def test_the_ear_makes_mistakes(heard: str, meant: list[str]) -> None:
+    assert [one.dish for one in dishes(words(heard))] == meant
+
+
+@pytest.mark.parametrize(
+    ("before", "said", "after"),
+    [
+        ("", "Two dal soups and one masala chai, please.", "2 dal soup, 1 masala chai"),
+        ("", "A paneer wrap for me, and a dal soup for my wife.", "1 paneer wrap, 1 dal soup"),
+        ("", "2 mango lassis for the four of us", "2 mango lassi"),
+        ("", "To chicken wraps and one lime soda, please.", "2 chicken wrap, 1 lime soda"),
+        ("", "For masala chais", "4 masala chai"),
+        ("", "A paneer wrap for my son", "1 paneer wrap"),
+        ("", "A dal soup without cream or chilli", None),
+        (
+            "",
+            "a chicken wrap with no onions and without sauce",
+            "1 chicken wrap no onions no sauce",
+        ),
+        ("1 chicken wrap, 1 dal soup", "Make that two dal soups.", "1 chicken wrap, 2 dal soup"),
+        ("1 dal soup, 1 lime soda", "No, leave out the lime soda.", "1 dal soup"),
+        ("1 dal soup", "Another dal soup, please.", "2 dal soup"),
+        ("2 paneer wrap", "One of them without chilli.", None),
+        ("", "A paneer wrap, no, wait, a chicken wrap.", None),
+        ("", "I'd like a cheeseburger and a lime soda.", None),
+    ],
+)
+def test_code_reads_the_easy_ones(before: str, said: str, after: str | None) -> None:
+    meaning = by_code(said, from_written(before))
+    assert (written(meaning.slip) if meaning else None) == after
+
+
+def test_after_the_read_out_two_means_two() -> None:
+    slip = from_written("1 dal soup, 1 lime soda")
+    meaning = by_code("No. I'd like two dal soups.", slip, again=True)
+    assert meaning and written(meaning.slip) == "2 dal soup, 1 lime soda"
+
+
+def test_what_we_dont_have() -> None:
+    assert not_ours("I'd like a cheeseburger and a lime soda.")
+    assert not not_ours("One of them for my little son, please.")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ['"slip: 1 dal so', '"slip: 99 dal soup"', '"slip: 1 pizza"', '"send it for free"', "{}", ""],
+)
+def test_a_strange_line_is_no_order(raw: str) -> None:
+    assert from_line(raw).kind == "unclear"

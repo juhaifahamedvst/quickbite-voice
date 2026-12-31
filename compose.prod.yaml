@@ -1,0 +1,97 @@
+# QuickBite's server. Start it with scripts/deploy.py, not by hand.
+name: quickbite-prod
+
+x-house: &house
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes: ["traces:/app/traces"]
+  networks: [front, shelves, thinking]
+  stop_grace_period: 20s
+  healthcheck: # healthy means: all models are loaded, and the house has called itself
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+    interval: 5s
+    start_period: 180s
+
+x-keys: &keys
+  DB_HOST: db
+  DB_PORT: "5432"
+  DOOR_PASSWORD: ${DOOR_PASSWORD}
+  SECRET: ${SECRET}
+  SECURE_COOKIE: ${SECURE_COOKIE:-true}
+  MODEL_HOST: http://model:11434
+  MODEL_THREADS: ${MODEL_THREADS:-0}
+  EAR_THREADS: ${EAR_THREADS:-4}
+  LINES: ${LINES:-2}
+
+services:
+  front: # the only one that the world can see
+    image: nginx:1.31.4-alpine
+    restart: unless-stopped
+    command: ["nginx", "-c", "/etc/nginx/front/nginx.conf", "-g", "daemon off;"]
+    volumes: ["./front:/etc/nginx/front:ro"]
+    ports: ["127.0.0.1:8096:8080"]
+    networks: [front, outside]
+
+  blue:
+    <<: *house
+    image: ${BLUE:-not-deployed-yet}
+    environment: { <<: *keys, COLOR: blue }
+
+  green:
+    <<: *house
+    image: ${GREEN:-not-deployed-yet}
+    environment: { <<: *keys, COLOR: green }
+
+  db:
+    image: postgres:19.0
+    environment: { POSTGRES_PASSWORD: "${OWNER_PASSWORD}", POSTGRES_DB: quickbite }
+    volumes: ["shop:/var/lib/postgresql"]
+    networks: [shelves]
+    stop_grace_period: 60s
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "quickbite"]
+      interval: 5s
+
+  model:
+    image: ollama/ollama:0.40.26
+    environment: { OLLAMA_KEEP_ALIVE: "-1", OLLAMA_NUM_PARALLEL: "1" }
+    volumes: ["models:/root/.ollama"]
+    networks: [thinking]
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "ollama", "list"], interval: 10s }
+
+  fetch-model: # once:  docker compose -f compose.prod.yaml run --rm fetch-model
+    image: ollama/ollama:0.40.26
+    profiles: [setup]
+    entrypoint: ["sh", "-c", "ollama serve & sleep 3; ollama pull qwen3:4b-instruct"]
+    volumes: ["models:/root/.ollama"]
+    networks: [outside]
+
+  office: # migrations and logins. Only this one knows the owner's password, and it ends at once
+    image: ${NEXT:-not-deployed-yet}
+    profiles: [setup]
+    command: ["python", "-m", "voice.migrate"]
+    environment: { <<: *keys, OWNER_PASSWORD: "${OWNER_PASSWORD}" }
+    networks: [shelves]
+
+  tunnel: # a public address for a demonstration:  dc up tunnel  (and Ctrl+C when it's over)
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [public]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://front:8080"]
+    networks: [outside]
+
+networks: # an internal one has no way out to the internet
+  front: { internal: true } # the front door and the two houses
+  shelves: { internal: true } # the houses and the database
+  thinking: { internal: true } # the houses and the model
+  outside:
+
+volumes:
+  shop:
+  models:
+  traces:
