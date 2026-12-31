@@ -49,8 +49,11 @@ def thing(word: str) -> str | None:
     return best if fits >= 0.75 else None
 
 
-def piece(text: str, slip: Slip, again: bool) -> list[Line] | None:
-    """The new slip after one piece of a sentence. None: I don't understand all of it."""
+def piece(text: str, slip: Slip, anew: set[str]) -> list[Line] | None:
+    """The new slip after one piece of a sentence. None: I don't understand all of it.
+
+    anew: dishes that are crossed out before they're written down again.
+    """
     lines = list(slip)
     said = FOR.sub(" ", text)
     less = tuple(filter(None, (thing(w) for w in re.findall(rf"\b{LESS} (\w+)", said))))
@@ -66,8 +69,8 @@ def piece(text: str, slip: Slip, again: bool) -> list[Line] | None:
         return lines
     if len(found) > 1:  # no "and" between them: cut behind the first dish, and go on
         cut = found[0].end
-        first = piece(" ".join(heard[:cut]), slip, again)
-        return None if first is None else piece(" ".join(heard[cut:]), tuple(first), again)
+        first = piece(" ".join(heard[:cut]), slip, anew)
+        return None if first is None else piece(" ".join(heard[cut:]), tuple(first), anew)
     dish = found[0].dish
     rest = [w for i, w in enumerate(heard) if not found[0].begin <= i < found[0].end]
     counts = [NUMBERS[w] if w in NUMBERS else int(w) for w in rest if w in NUMBERS or w.isdigit()]
@@ -75,14 +78,18 @@ def piece(text: str, slip: Slip, again: bool) -> list[Line] | None:
         counts = [SOUNDS_LIKE[heard[0]]] if heard[0] in SOUNDS_LIKE else []
     many = max(counts, default=1)
     others = {w for w in rest if w not in SMALL and w not in NUMBERS and not w.isdigit()}
+    if dish in anew and (counts or not others & AWAY):
+        anew.remove(dish)
+        lines = [one for one in lines if one.dish != dish]
     here = [one for one in lines if one.dish == dish]
-    fixes = counts and others and others <= {"make", "only", "no"}  # "make that two dal soups"
-    if len(here) == 1 and (fixes or (again and not others and "add" not in heard)):
-        now = here[0]._replace(number=many, without=less or here[0].without)
-        return [now if one == here[0] else one for one in lines]
     if not others:
         return [*lines, Line(dish, many, less)]
-    if here and not counts and others <= AWAY:
+    if counts and others <= {"make", "only", "no"}:  # "make that two dal soups"
+        if len(here) == 1:
+            now = here[0]._replace(number=many, without=less or here[0].without)
+            return [now if one == here[0] else one for one in lines]
+        return None if here else [*lines, Line(dish, many, less)]
+    if here and not counts and others <= AWAY:  # "no lime soda, please"
         return [one for one in lines if one.dish != dish]
     return None
 
@@ -91,14 +98,17 @@ def by_code(text: str, slip: Slip, again: bool = False) -> Meaning | None:
     """Piece by piece. If one piece is strange, the model gets the whole sentence.
 
     again: we've just read the slip out. "I'd like two wraps" then means two, and not two more.
+    So each dish that they name is crossed out first, and written down again.
     """
-    lines = list(slip)
     low = text.lower().replace("'", "")
     if re.search(r"\b(one|two|some) of (them|those|these)\b|\bwait\b|\binstead\b", low):
         return None
+    more = re.search(r"\b(add|also|another|more|plus)\b", low)
+    anew = {one.dish for one in slip} if again and not more else set()
+    lines = list(slip)
     for part in re.split(r"[,.;!?]| and | plus ", low):
         if part.strip():
-            after = piece(part, tuple(lines), again)
+            after = piece(part, tuple(lines), anew)
             if after is None:
                 return None
             lines = after

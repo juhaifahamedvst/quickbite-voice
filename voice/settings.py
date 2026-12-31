@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     ear: str = "models/whisper-base"
     ear_threads: int = 4
     ear_window: int = 6  # seconds that the ear looks at. 30 is how Whisper was trained
-    lines: int = 2  # so many calls at the same time. Measured, see lesson 88.7
+    max_calls: int = 2  # at the same time. Measured, see lesson 88.7
 
     secret: SecretStr = NOTHING  # signs the login cookies
     secure_cookie: bool = True  # false only for http://127.0.0.1

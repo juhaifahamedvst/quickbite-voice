@@ -54,7 +54,9 @@ class Phone:
                 )
             await self.line.send(to_bytes(now.astype(np.float32)))
             sent += 1
-            await asyncio.sleep(max(0, begun + sent * 0.02 - time.perf_counter()))
+            late = time.perf_counter() - (begun + sent * 0.02)
+            begun += late if late > 0.1 else 0  # never catch up: nobody speaks that fast
+            await asyncio.sleep(max(0, -late))
 
     async def listen(self) -> None:
         async for data in self.line:
@@ -92,7 +94,10 @@ class Phone:
                 return
             self.log.append(("said", words))
             pace = 1.25 if caller.slowly else 1.0
-            self.speech = say(self.case["speaker"], words, self.case["noise"], after=0.0, pace=pace)
+            # in another thread: if the line stood still meanwhile, it'd send all of it at once
+            self.speech = await asyncio.to_thread(
+                say, self.case["speaker"], words, self.case["noise"], after=0.0, pace=pace
+            )
             self.finished_at = time.perf_counter() + len(self.speech) / RATE
             await asyncio.sleep(len(self.speech) / RATE)
             self.waiting = self.unanswered = True

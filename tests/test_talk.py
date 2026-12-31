@@ -123,6 +123,20 @@ def test_a_garbled_question_gets_a_second_chance() -> None:
     assert one.end == "person" and kitchen.notes
 
 
+def test_one_of_them_is_no_new_one() -> None:
+    """We had jumped into the caller's pause. Each correction then added more wraps."""
+    fixed = Meaning("slip", from_written("1 paneer wrap, 1 paneer wrap no chilli"), by="model")
+    one, _ = talk(fixed)
+    say(one, "Two paneer wraps, please.", "One of them without chilli.")
+    assert one.slip == fixed.slip
+
+
+def test_one_of_those_after_a_question() -> None:
+    one, _ = talk()
+    say(one, "How much is the family rice?", "Okay, I'll take one of those.")
+    assert one.slip == from_written("1 family rice")
+
+
 def test_silence() -> None:
     one, _ = talk()
     say(one, "A dal soup.")

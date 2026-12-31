@@ -167,6 +167,7 @@ def login(name: Annotated[str, Form()], pin: Annotated[str, Form()], response: R
         row = None
     if row is None:
         raise HTTPException(401, "name and PIN don't fit together")
+    tries.pop(f"login:{name}", None)  # only wrong PINs count
     claims = {"sub": name, "exp": datetime.now(UTC) + timedelta(hours=HOURS)}
     token = jwt.encode(claims, settings().secret.get_secret_value(), "HS256")
     response.set_cookie("session", token, max_age=HOURS * 3600, httponly=True, samesite="strict",
@@ -194,7 +195,7 @@ def refuse(line: WebSocket, who: Person | None) -> str:
         return "one moment, please call again"
     if who.name in house.calls:
         return "you're on the line already"
-    if len(house.calls) >= settings().lines:
+    if len(house.calls) >= settings().max_calls:
         return "all lines are busy. Please use the app, or try again in two minutes"
     if too_often(f"call:{who.name}", 20, 60):
         return "that's enough for this hour"

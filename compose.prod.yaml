@@ -25,7 +25,8 @@ x-keys: &keys
   MODEL_HOST: http://model:11434
   MODEL_THREADS: ${MODEL_THREADS:-4}
   EAR_THREADS: ${EAR_THREADS:-4}
-  LINES: ${LINES:-2}
+  EAR_WINDOW: ${EAR_WINDOW:-6}
+  MAX_CALLS: ${MAX_CALLS:-2}
 
 services:
   front: # the only one that the world can see

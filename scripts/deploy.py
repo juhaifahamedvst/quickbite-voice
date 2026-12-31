@@ -34,7 +34,8 @@ def releases() -> list[dict[str, str]]:
 
 def lead_to(house: str) -> bool:
     """New callers go to this house from now on. Calls that are running stay where they are."""
-    LIVE.write_text(f"upstream house {{ server {house}:8000; }}\n", encoding="utf-8", newline="\n")
+    sign = f"zone house 64k; resolver 127.0.0.11 valid=5s; server {house}:8000 resolve;"
+    LIVE.write_text(f"upstream house {{ {sign} }}\n", encoding="utf-8", newline="\n")
     if compose("ps", "-q", "front", quiet=True).stdout.strip():
         test = compose("exec", "-T", "front", "nginx", "-c", "/etc/nginx/front/nginx.conf", "-t",
                        quiet=True)  # fmt: skip
