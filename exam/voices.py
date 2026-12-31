@@ -29,12 +29,18 @@ def level(sound: Sound) -> float:
 
 
 @lru_cache(maxsize=500)
-def spoken(speaker: str, text: str) -> Sound:
+def spoken(speaker: str, text: str, pace: float = 1.0) -> Sound:
     """The same text sounds the same each time: no dice in the voice."""
     who = reader().config.speaker_id_map[speaker]
-    config = SynthesisConfig(speaker_id=who, noise_scale=0.0, noise_w_scale=0.0)
+    config = SynthesisConfig(
+        speaker_id=who, noise_scale=0.0, noise_w_scale=0.0, length_scale=pace
+    )  # fmt: skip
     parts = [chunk.audio_float_array for chunk in reader().synthesize(text, config)]
     sound = resample(np.concatenate(parts), reader().config.sample_rate)
+    loud = np.flatnonzero(
+        np.abs(sound) > 0.02
+    )  # Piper ends with silence, and our clock with a word
+    sound = sound[loud[0] : loud[-1] + RATE // 50]
     return sound * (0.08 / level(sound))
 
 
@@ -47,7 +53,9 @@ def background(place: str, count: int, start: int = 0) -> Sound:
     return (part / level(whole) * 0.08 / 10 ** (LOUDER[place] / 20)).astype(np.float32)
 
 
-def say(speaker: str, text: str, place: str, before: float = 0.3, after: float = 0.5) -> Sound:
-    voice = spoken(speaker, text)
+def say(
+    speaker: str, text: str, place: str, before: float = 0.3, after: float = 0.5, pace: float = 1.0
+) -> Sound:  # fmt: skip
+    voice = spoken(speaker, text, pace)
     voice = np.pad(voice, (int(before * RATE), int(after * RATE)))
     return voice + background(place, len(voice), start=len(text) * 9_000)

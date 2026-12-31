@@ -4,7 +4,8 @@ import pytest
 
 from voice.match import dishes, words
 from voice.order import from_written, written
-from voice.understand import by_code, from_line, not_ours
+from voice.settings import settings
+from voice.understand import Brain, by_code, from_line, not_ours
 
 
 @pytest.mark.parametrize(
@@ -31,6 +32,11 @@ def test_the_ear_makes_mistakes(heard: str, meant: list[str]) -> None:
         ("", "2 mango lassis for the four of us", "2 mango lassi"),
         ("", "To chicken wraps and one lime soda, please.", "2 chicken wrap, 1 lime soda"),
         ("", "For masala chais", "4 masala chai"),
+        (
+            "",
+            "Masala chai is for the four of us in two samosa plates to share.",
+            "1 masala chai, 2 samosa plate",
+        ),
         ("", "A paneer wrap for my son", "1 paneer wrap"),
         ("", "A dal soup without cream or chilli", None),
         (
@@ -54,12 +60,35 @@ def test_code_reads_the_easy_ones(before: str, said: str, after: str | None) -> 
 def test_after_the_read_out_two_means_two() -> None:
     slip = from_written("1 dal soup, 1 lime soda")
     meaning = by_code("No. I'd like two dal soups.", slip, again=True)
-    assert meaning and written(meaning.slip) == "2 dal soup, 1 lime soda"
+    assert meaning and written(meaning.slip) == "1 lime soda, 2 dal soup"
+
+
+@pytest.mark.parametrize(
+    ("before", "said", "after"),
+    [
+        ("2 paneer wrap, 1 paneer wrap no chilli",
+         "No. I'd like one paneer wrap and one paneer wrap without chilli.",
+         "1 paneer wrap, 1 paneer wrap no chilli"),
+        ("3 samosa plate, 1 mango lassi", "No, only two samosa plates, please.",
+         "1 mango lassi, 2 samosa plate"),
+        ("1 dal soup, 1 lime soda", "No, no lime soda, please.", "1 dal soup"),
+        ("1 dal soup", "Add a masala chai, please.", "1 dal soup, 1 masala chai"),
+        ("1 dal soup", "And another dal soup.", "2 dal soup"),
+    ],
+)  # fmt: skip
+def test_corrections_after_the_read_out(before: str, said: str, after: str) -> None:
+    meaning = by_code(said, from_written(before), again=True)
+    assert meaning and written(meaning.slip) == after
 
 
 def test_what_we_dont_have() -> None:
     assert not_ours("I'd like a cheeseburger and a lime soda.")
     assert not not_ours("One of them for my little son, please.")
+
+
+def test_the_model_is_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings(), "model_host", "http://127.0.0.1:9")
+    assert Brain().read("Something nice, please.", (), ()).kind == "unclear"
 
 
 @pytest.mark.parametrize(

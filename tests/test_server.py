@@ -86,6 +86,11 @@ def test_wrong_pins(web: TestClient) -> None:
     assert codes == [401] * 5 + [429]
 
 
+def test_right_pins_dont_count(web: TestClient) -> None:
+    for _ in range(8):
+        log_in(web, "C-101")
+
+
 def test_the_kitchens_screen_is_for_the_kitchen(web: TestClient) -> None:
     assert web.get("/orders").status_code == 401
     log_in(web, "C-101")

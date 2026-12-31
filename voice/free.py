@@ -89,7 +89,7 @@ class FreeTalk:
         self.messages.append({"role": "user", "content": text})
         for _ in range(5):
             reply = self.client.chat(
-                settings().model, self.messages, tools=TOOLS, keep_alive="60m",
+                settings().model, self.messages, tools=TOOLS, keep_alive=-1,
                 options={"temperature": 0, "seed": 7, "num_ctx": 4096, "num_predict": 150},
             )  # fmt: skip
             self.by.append("model")

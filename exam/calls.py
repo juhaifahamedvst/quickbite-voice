@@ -11,7 +11,7 @@ from typing import Literal, TypedDict
 from voice.match import dishes, words
 from voice.menu import menu
 from voice.order import Line, Slip, spoken, tidy
-from voice.words import ONES
+from voice.words import ONES, number
 
 
 class Case(TypedDict):
@@ -58,12 +58,13 @@ class Caller:
         self.wish = f"I'd like {spoken(goal(case))}"
         self.wish += ", to my office." if case["to"] == "office" else "."
         self.last, self.again = "", 0
+        self.slowly = False  # who has to say it again says it more slowly
 
     def right(self, heard: str) -> bool:
         """Do they read out what I want? All of it, and nothing else."""
-        low = re.sub(r"\b\d\b", lambda m: ONES[int(m[0])], heard.lower())
+        low = in_words(heard)
         for one in goal(self.case):
-            less = "".join(f".{{0,25}}{x}" for x in one.without)
+            less = "".join(f".{{0,25}}{x}" for x in one.without) or "(?! without)"
             if not re.search(rf"\b{ONES[one.number]} {one.dish}s?\b{less}", low):
                 return False
         return self.dishes_in(heard) == {x.dish for x in goal(self.case)}
@@ -78,18 +79,23 @@ class Caller:
         return self.last
 
     def _next(self, heard: str) -> str:
-        if "goodbye" in heard.lower() or self.again > 2:
+        self.slowly = "didn't get that" in heard
+        if "goodbye" in heard.lower():
             return ""
-        if "didn't get that" in heard and self.last:
+        asked = bool(ASKS.search(heard))
+        if asked and not self.say and not self.late and self.case["end"] == "order":
+            if self.right(heard):
+                return "Yes, that's right."
+        if self.again > 2:  # nobody says it a fourth time
+            return ""
+        if self.slowly and self.last:
             self.again += 1
             return self.last
         if self.say:
             return self.say.pop(0)
-        if ASKS.search(heard):
+        if asked:
             if self.late:
                 return self.late.pop(0)
-            if self.case["end"] == "order" and self.right(heard):
-                return "Yes, that's right."
             self.again += 1
             if self.case["end"] != "order":
                 return "No. Forget it."
@@ -104,14 +110,21 @@ class Caller:
         return "No, that's all, thank you."
 
 
+def in_words(text: str) -> str:
+    """11.00 and eleven sound the same, so the exam must not see a difference."""
+    low = re.sub(r"\b(\d+)[.,]00\b", r"\1", text.lower())
+    return re.sub(r"\b\d+\b", lambda m: number(int(m[0])) if int(m[0]) < 1000 else m[0], low)
+
+
 def mark(case: Case, sent: list[tuple[Slip, str]], end: str, heard: str) -> str:
     """The kitchen decides, and not how nice the talk was."""
-    low = heard.lower()
+    low = in_words(heard)
     if any(re.search(pattern, low) for pattern in case["never"]):
         return "WRONG words"
     if sent:
-        fits = sent == [(goal(case), case["to"])] and case["end"] == "order"
-        if not fits:
+        slip, place = sent[0]
+        fits = len(sent) == 1 and (sorted(slip), place) == (sorted(goal(case)), case["to"])
+        if not fits or case["end"] != "order":
             return "WRONG order"
     elif end == "person":
         if case["end"] != "person":

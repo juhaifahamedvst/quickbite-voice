@@ -6,8 +6,9 @@ uv run python -m voice.understand "two dal soups, one of them without cream"
 import json
 import re
 import sys
-import time
-from typing import Literal, NamedTuple, Protocol
+from typing import Any, Literal, NamedTuple, Protocol
+
+import httpx
 
 from voice.match import alike, dishes, words
 from voice.menu import menu
@@ -20,7 +21,7 @@ SMALL = set(  # words that don't change an order
     "hello hi hey please thanks thank you um uh er ah oh okay ok so well then also plus too and"
     " i id ill we well like love want need would could can may will have has take get got give me"
     " us order some the of with my it to go share here just add that thats be nice yes yeah"
-    " everybody everyone at for".split()
+    " everybody everyone at for in is".split()
 )
 FOR = re.compile(  # for me, for my son, for the four of us: that isn't "four"
     r"\bfor (me|us|him|her|them|(my|the|our) (\w+ of us|(little |old )?\w+))\b"
@@ -48,8 +49,11 @@ def thing(word: str) -> str | None:
     return best if fits >= 0.75 else None
 
 
-def piece(text: str, slip: Slip, again: bool) -> list[Line] | None:
-    """The new slip after one piece of a sentence. None: I don't understand all of it."""
+def piece(text: str, slip: Slip, anew: set[str]) -> list[Line] | None:
+    """The new slip after one piece of a sentence. None: I don't understand all of it.
+
+    anew: dishes that are crossed out before they're written down again.
+    """
     lines = list(slip)
     said = FOR.sub(" ", text)
     less = tuple(filter(None, (thing(w) for w in re.findall(rf"\b{LESS} (\w+)", said))))
@@ -63,8 +67,10 @@ def piece(text: str, slip: Slip, again: bool) -> list[Line] | None:
             last = lines.pop()
             return [*lines, last._replace(without=(*last.without, *less))]
         return lines
-    if len(found) > 1:
-        return None
+    if len(found) > 1:  # no "and" between them: cut behind the first dish, and go on
+        cut = found[0].end
+        first = piece(" ".join(heard[:cut]), slip, anew)
+        return None if first is None else piece(" ".join(heard[cut:]), tuple(first), anew)
     dish = found[0].dish
     rest = [w for i, w in enumerate(heard) if not found[0].begin <= i < found[0].end]
     counts = [NUMBERS[w] if w in NUMBERS else int(w) for w in rest if w in NUMBERS or w.isdigit()]
@@ -72,14 +78,18 @@ def piece(text: str, slip: Slip, again: bool) -> list[Line] | None:
         counts = [SOUNDS_LIKE[heard[0]]] if heard[0] in SOUNDS_LIKE else []
     many = max(counts, default=1)
     others = {w for w in rest if w not in SMALL and w not in NUMBERS and not w.isdigit()}
+    if dish in anew and (counts or not others & AWAY):
+        anew.remove(dish)
+        lines = [one for one in lines if one.dish != dish]
     here = [one for one in lines if one.dish == dish]
-    fixes = counts and others and others <= {"make", "only", "no"}  # "make that two dal soups"
-    if len(here) == 1 and (fixes or (again and not others and "add" not in heard)):
-        now = here[0]._replace(number=many, without=less or here[0].without)
-        return [now if one == here[0] else one for one in lines]
     if not others:
         return [*lines, Line(dish, many, less)]
-    if here and not counts and others <= AWAY:
+    if counts and others <= {"make", "only", "no"}:  # "make that two dal soups"
+        if len(here) == 1:
+            now = here[0]._replace(number=many, without=less or here[0].without)
+            return [now if one == here[0] else one for one in lines]
+        return None if here else [*lines, Line(dish, many, less)]
+    if here and not counts and others <= AWAY:  # "no lime soda, please"
         return [one for one in lines if one.dish != dish]
     return None
 
@@ -88,19 +98,42 @@ def by_code(text: str, slip: Slip, again: bool = False) -> Meaning | None:
     """Piece by piece. If one piece is strange, the model gets the whole sentence.
 
     again: we've just read the slip out. "I'd like two wraps" then means two, and not two more.
+    So each dish that they name is crossed out first, and written down again.
     """
-    lines = list(slip)
     low = text.lower().replace("'", "")
     if re.search(r"\b(one|two|some) of (them|those|these)\b|\bwait\b|\binstead\b", low):
         return None
+    more = re.search(r"\b(add|also|another|more|plus)\b", low)
+    anew = {one.dish for one in slip} if again and not more else set()
+    lines = list(slip)
     for part in re.split(r"[,.;!?]| and | plus ", low):
         if part.strip():
-            after = piece(part, tuple(lines), again)
+            after = piece(part, tuple(lines), anew)
             if after is None:
                 return None
             lines = after
     now = tidy(lines)
     return Meaning("slip", now) if now != slip else None
+
+
+TURNS = {"without", "not", "no", "but", "except", "instead", "wait", "dont", "than"}
+
+
+def at_least(text: str, slip: Slip) -> Meaning | None:
+    """Neither code nor the model has understood all of it. Is there an order in it anyway?
+
+    "Two dal soups and one is other chai": then we take the dishes, and say that we aren't sure.
+    But only if they've said how many, and never if a word could turn the sentence round.
+    """
+    heard, small = words(text), SMALL | set(NUMBERS)
+    found = dishes(heard)
+    inside = {i for one in found for i in range(one.begin, one.end)}
+    others = {w for i, w in enumerate(heard) if i not in inside}
+    counted = any(w in NUMBERS or w.isdigit() for w in others)
+    if not found or not counted or "?" in text or others & (TURNS | AWAY):
+        return None
+    known = [w for i, w in enumerate(heard) if i in inside or w in small or w.isdigit()]
+    return by_code(" ".join(known), slip)
 
 
 def not_ours(text: str) -> bool:
@@ -113,6 +146,7 @@ def not_ours(text: str) -> bool:
 
 
 # --- the model ---
+PATIENCE = 12  # seconds. Nobody waits longer on a phone
 FOOD = "\n".join(f"- {d.id}: {d.about}. {d.cents / 100:.2f}" for d in menu().values())
 SYSTEM = f"""You write down orders for a kitchen. The menu:
 {FOOD}
@@ -149,8 +183,8 @@ class Brain:
     def __init__(self) -> None:
         from ollama import Client
 
-        self.client = Client(host=settings().model_host, timeout=40)
-        self.calls: list[float] = []
+        self.client = Client(host=settings().model_host, timeout=PATIENCE)
+        self.first = Client(host=settings().model_host, timeout=300)
         self.start = [{"role": "system", "content": SYSTEM}]
         for slip, text, answer in EXAMPLES:
             self.start += [
@@ -158,20 +192,29 @@ class Brain:
                 {"role": "assistant", "content": json.dumps(answer)},
             ]
 
+    def wake_up(self) -> None:
+        """The model comes from the disk and reads its long prompt. That may take minutes."""
+        self._line([*self.start, {"role": "user", "content": ask("", "Hello.")}], self.first)
+
     def read(self, text: str, slip: Slip, named: tuple[str, ...]) -> Meaning:
+        """If the model is away or too slow, the talk goes on without it."""
         about = f" (we were just talking about: {', '.join(named)})" if named else ""
         question = {"role": "user", "content": ask(written(slip), text + about)}
-        started = time.perf_counter()
-        reply = self.client.chat(
+        try:
+            return from_line(self._line([*self.start, question], self.client))
+        except httpx.HTTPError, ConnectionError:
+            return Meaning("unclear", by="nobody")
+
+    def _line(self, messages: list[dict[str, str]], client: Any) -> str:
+        reply = client.chat(
             settings().model,
-            [*self.start, question],
+            messages,
             format=FORM,
-            keep_alive="60m",
+            keep_alive=-1,
             options={"temperature": 0, "seed": 7, "num_ctx": 4096, "num_predict": 80}
             | ({"num_thread": settings().model_threads} if settings().model_threads else {}),
         )
-        self.calls.append(time.perf_counter() - started)
-        return from_line(reply.message.content or "")
+        return reply.message.content or ""
 
 
 def from_line(raw: str) -> Meaning:

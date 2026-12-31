@@ -7,7 +7,7 @@ from typing import Literal, Protocol
 from voice.match import dishes, words
 from voice.menu import fee, menu
 from voice.order import Slip, cents, changed, mark, spoken, too_many
-from voice.understand import Meaning, Reads, by_code, not_ours, thing
+from voice.understand import Meaning, Reads, at_least, by_code, not_ours, thing
 from voice.words import address, money, together
 
 HELLO = "Hello, this is QuickBite. You're talking to a computer. What would you like to eat?"
@@ -25,6 +25,7 @@ ALLERGY = (
 EMPTY = "Okay, I've crossed everything out. Nothing goes to the kitchen."
 BYE = "Goodbye."
 NOT_OURS = "I haven't found all of that on our menu."
+PERHAPS = "I'm not sure that I got all of that."
 LATER = "I can't hear you. I'll keep your order for ten minutes, so just call again. Goodbye."
 # spoken once, then kept: these cost no time in a call
 FIXED = (
@@ -41,6 +42,7 @@ FIXED = (
     BYE,
     NOT_OURS,
     LATER,
+    PERHAPS,
 )
 
 # The ear once made "a mortality" out of "a nut allergy". So other words count, too: "safe for".
@@ -99,6 +101,7 @@ class Talk:
         self.asked: Literal["wish", "more", "yes", "which"] = "wish"
         self.question = HELLO
         self.named: tuple[str, ...] = ()  # the dishes that we were just talking about
+        self.offered = ""  # one dish that they've asked about, and that isn't on the slip yet
         self.read_out = ""  # the fingerprint of the slip that was read out
         self.facts: list[str] = []  # and its sentences: a yes counts if all of them were heard
         self.heard_all = True
@@ -168,8 +171,8 @@ class Talk:
         if USUAL.search(low) and (last := self.kitchen.last_order()):
             slip, low = last, USUAL.sub(" ", low)
         if one := re.search(r"\b(one of (those|them|these)|that one|it)\b", low):
-            if len(self.named) == 1:  # "I'll take one of those", after we've named one dish
-                low = low.replace(one[0], f"one {self.named[0]}")
+            if self.offered:  # "I'll take one of those", after we've told them the price
+                low = low.replace(one[0], f"one {self.offered}")
         meaning = by_code(low, slip, again=self.asked == "yes")
         if meaning is None and slip != self.slip and not self._more_words(low):
             meaning = Meaning("slip", slip)  # only "the usual", and nothing else
@@ -177,8 +180,11 @@ class Talk:
             yield MOMENT  # from the store: it plays while the model thinks
             meaning = self.brain.read(low, slip, self.named)
         meaning = meaning or Meaning("unclear")
+        if meaning.kind in ("unclear", "person") and (perhaps := at_least(low, slip)):
+            yield PERHAPS
+            meaning = perhaps
         self.by.append(meaning.by)
-        if meaning.kind == "person":
+        if meaning.kind == "person" and self.lost:  # the first time, it may be the ear's mistake
             yield from self._person("PERSON", low, PERSON)
         elif meaning.kind == "dishes":
             yield from self._offer(meaning.dishes)
@@ -202,7 +208,7 @@ class Talk:
             return
         new, gone = changed(self.slip, slip)
         self._put(slip)
-        self.lost, self.named = 0, tuple(one.dish for one in new)
+        self.lost, self.named, self.offered = 0, tuple(one.dish for one in new), ""
         if gone:
             yield f"No {together(gone, 'or')}, then."
         if self.asked == "yes":  # we were nearly done: read the new slip out, and ask again
@@ -249,7 +255,7 @@ class Talk:
             return ""
         dish = menu()[found[0]]
         if PRICE.search(low):
-            self.named = (dish.id,)
+            self.named, self.offered = (dish.id,), dish.id
             return f"The {dish.id} is {money(dish.cents)}."
         if re.search(r"\b(is|are) there\b|\b(does|do)\b.*\b(have|contain)\b|\bwhat's in\b", low):
             known = {bad for one in menu().values() for bad in one.allergens}
@@ -257,7 +263,7 @@ class Talk:
             asked += [x for w in words(low) if (x := thing(w)) and x not in asked]
             if not asked:
                 return ""
-            self.named = (dish.id,)
+            self.named, self.offered = (dish.id,), dish.id
             inside = {*dish.allergens, *dish.has}
             if asked[0] in inside:
                 return f"Yes, the {dish.id} has got {asked[0]} in it."
@@ -269,7 +275,7 @@ class Talk:
 
     def _offer(self, fits: tuple[str, ...]) -> Iterator[str]:
         """The model has chosen the dishes. What we say about them is from the menu."""
-        self.named = fits[:3]
+        self.named, self.offered = fits[:3], fits[0] if len(fits) == 1 else ""
         parts = [
             f"the {one}, {menu()[one].about}, for {money(menu()[one].cents)}" for one in fits[:3]
         ]

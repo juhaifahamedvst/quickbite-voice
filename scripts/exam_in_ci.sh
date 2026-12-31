@@ -7,6 +7,7 @@
 #   IMAGE=... bash scripts/exam_in_ci.sh calls 1/4        whole calls, with sound, in real time
 set -euo pipefail
 : "${IMAGE:?which box?}"
+PILE=${PILE:-practice} # or: sealed. Open that one only once
 kind=$1; shift
 python3 scripts/make_env.py
 printf 'DB_HOST=db\nDB_PORT=5432\nMODEL_HOST=http://model:11434\n' >> .env
@@ -26,9 +27,9 @@ if [ "$kind" = ear ] || [ "$kind" = calls ]; then
 fi
 voices=(-v "$PWD/voices:/app/voices:ro" -v "$PWD/noise:/app/noise:ro")
 case $kind in
-  words) in_the_box "$IMAGE" python -m exam.words practice "$@" ;;
+  words) in_the_box "$IMAGE" python -m exam.words "$PILE" "$@" ;;
   attacks) in_the_box "$IMAGE" python -m exam.attacks "$@" ;;
-  ear) in_the_box "${voices[@]}" "$IMAGE" python -m exam.ear practice ;;
+  ear) in_the_box "${voices[@]}" "$IMAGE" python -m exam.ear "$PILE" ;;
   calls)
     docker run -d --name db --network exam -e POSTGRES_DB=quickbite \
       -e POSTGRES_PASSWORD="$(grep ^OWNER_PASSWORD= .env | cut -d= -f2-)" postgres:19.0 > /dev/null
@@ -39,6 +40,6 @@ case $kind in
     until docker exec house python -c \
       "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')" 2> /dev/null; do sleep 2; done
     in_the_box "${voices[@]}" -v "$PWD/pins.json:/app/pins.json:ro" "$IMAGE" \
-      python -m exam.phone http://house:8000 practice "$@"
+      python -m exam.phone http://house:8000 "$PILE" "$@"
     docker logs house 2>&1 | tail -5 ;;
 esac

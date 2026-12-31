@@ -115,6 +115,46 @@ def test_three_times_not_understood() -> None:
     assert one.end == "person" and kitchen.notes
 
 
+def test_a_half_understood_order_is_repeated_and_not_thrown_away() -> None:
+    one, _ = talk(Meaning("unclear", by="model"))
+    heard = say(one, "Two dalsips and one is other chai, please.")
+    assert heard.endswith(
+        "I'm not sure that I got all of that. Two dal soups and one masala chai. Anything else?"
+    )
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["A dal soup without coriander, please.", "Not a dal soup again!", "Is a dal soup fresh?"],
+)
+def test_but_never_if_a_word_could_turn_it_round(said: str) -> None:
+    one, _ = talk(Meaning("unclear", by="model"))
+    say(one, said)
+    assert not one.slip
+
+
+def test_a_garbled_question_gets_a_second_chance() -> None:
+    """The ear wrote "It's rumok in the dal soup". The model thought that this was a complaint."""
+    one, kitchen = talk(Meaning("person", by="model"), Meaning("person", by="model"))
+    assert "I didn't get that" in say(one, "It's rumok in the dal soup.") and not kitchen.notes
+    say(one, "It's rumok in the dal soup.")
+    assert one.end == "person" and kitchen.notes
+
+
+def test_one_of_them_is_no_new_one() -> None:
+    """We had jumped into the caller's pause. Each correction then added more wraps."""
+    fixed = Meaning("slip", from_written("1 paneer wrap, 1 paneer wrap no chilli"), by="model")
+    one, _ = talk(fixed)
+    say(one, "Two paneer wraps, please.", "One of them without chilli.")
+    assert one.slip == fixed.slip
+
+
+def test_one_of_those_after_a_question() -> None:
+    one, _ = talk()
+    say(one, "How much is the family rice?", "Okay, I'll take one of those.")
+    assert one.slip == from_written("1 family rice")
+
+
 def test_silence() -> None:
     one, _ = talk()
     say(one, "A dal soup.")

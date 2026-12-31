@@ -4,7 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch: # take the exam with a branch, before the merge
+  workflow_dispatch: # take the exam with a branch, before the merge. Or open the envelope, once
+    inputs:
+      pile: { type: choice, options: [practice, sealed], default: practice }
 
 permissions: {}
 
@@ -98,6 +100,7 @@ jobs:
     env:
       IMAGE: ${{ needs.box.outputs.image }}
       PART: ${{ matrix.part }}
+      PILE: ${{ inputs.pile || 'practice' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -123,6 +126,7 @@ jobs:
     permissions: { contents: read, packages: read }
     env:
       IMAGE: ${{ needs.box.outputs.image }}
+      PILE: ${{ inputs.pile || 'practice' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -135,6 +139,6 @@ jobs:
         with: { path: exam-result }
       - run: |
           count() { docker run --rm -v "$PWD/exam:/app/exam:ro" -v "$PWD/exam-result:/app/exam-result:ro" "$IMAGE" python -m exam.gate "$1"; }
-          count words-practice-model || true
-          count words-practice-code
-          count calls-practice
+          count "words-$PILE-model" || true
+          count "words-$PILE-code"
+          count "calls-$PILE"

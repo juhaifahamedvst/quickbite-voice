@@ -35,7 +35,7 @@ def test_a_whole_call() -> None:
         call, log = new_call(one, "Two dal soups, please.", "That's all.", "Yes, please.")
         for _ in range(3):
             await line(call, 1.0, loud=True)
-            await line(call, 6.0, loud=False)
+            await line(call, 3.0, loud=False)
         assert kitchen.sent and [who for who, _ in log].count("caller") == 3
         assert len(call.waits) == 3
 
@@ -65,7 +65,7 @@ def test_we_stop_when_somebody_speaks() -> None:
         await line(call, 0.3, loud=False)  # the first words of the read-out, and then:
         await line(call, 1.0, loud=True)
         assert call.voice.paused or not call.voice.speaking
-        await line(call, 4.0, loud=False)
+        await line(call, 2.5, loud=False)
         assert not kitchen.sent  # a yes to half a read-out
 
     asyncio.run(run())

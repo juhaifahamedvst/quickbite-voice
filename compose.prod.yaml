@@ -14,7 +14,7 @@ x-house: &house
   healthcheck: # healthy means: all models are loaded, and the house has called itself
     test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
     interval: 5s
-    start_period: 180s
+    start_period: 300s
 
 x-keys: &keys
   DB_HOST: db
@@ -23,9 +23,10 @@ x-keys: &keys
   SECRET: ${SECRET}
   SECURE_COOKIE: ${SECURE_COOKIE:-true}
   MODEL_HOST: http://model:11434
-  MODEL_THREADS: ${MODEL_THREADS:-0}
+  MODEL_THREADS: ${MODEL_THREADS:-4}
   EAR_THREADS: ${EAR_THREADS:-4}
-  LINES: ${LINES:-2}
+  EAR_WINDOW: ${EAR_WINDOW:-6}
+  MAX_CALLS: ${MAX_CALLS:-2}
 
 services:
   front: # the only one that the world can see
