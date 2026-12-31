@@ -13,8 +13,14 @@ from exam.voices import say
 from voice.ear import Ear
 from voice.match import dishes, words
 from voice.sound import RATE
+from voice.words import ONES
 
 RESULTS = Path("exam-result")
+
+
+def plain(text: str) -> list[str]:
+    """ "2 wraps" and "two wraps" are the same for an ear, so they must be the same for the exam."""
+    return [ONES[int(w)] if w.isdigit() and int(w) < 20 else w for w in words(text)]
 
 
 def word_errors(said: list[str], heard: list[str]) -> int:
@@ -41,7 +47,7 @@ def main(pile: str, *places: str) -> None:
                 heard = ear.hear(sound)
                 seconds += time.perf_counter() - started
                 sound_seconds += len(sound) / RATE
-                wrong += word_errors(words(text), words(heard))
+                wrong += word_errors(plain(text), plain(heard))
                 all_words += len(words(text))
                 want = [one.dish for one in dishes(words(text))]
                 got = [one.dish for one in dishes(words(heard))]

@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     model_threads: int = 0  # 0: Ollama decides. Measure it on the machine that will run it
     ear: str = "models/whisper-base"
     ear_threads: int = 4
+    ear_window: int = 6  # seconds that the ear looks at. 30 is how Whisper was trained
     lines: int = 2  # so many calls at the same time. Measured, see lesson 88.7
 
     secret: SecretStr = NOTHING  # signs the login cookies

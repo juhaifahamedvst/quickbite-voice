@@ -67,7 +67,7 @@ class Phone:
                 continue
             letter = json.loads(data)
             if "problem" in letter:
-                self.end = letter["problem"]
+                raise ConnectionError(letter["problem"])  # no line, no mark
             if "end" in letter:
                 self.end = letter["end"]
             if letter.get("who") == "agent":
