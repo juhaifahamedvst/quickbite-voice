@@ -56,6 +56,12 @@ def piece(text: str, slip: Slip, anew: set[str]) -> list[Line] | None:
     """
     lines = list(slip)
     said = FOR.sub(" ", text)
+    whole = words(said)
+    if len(both := dishes(whole)) > 1:  # no "and" between them: cut behind the first dish
+        behind = re.match(rf"( {LESS} (\w+))*", " " + " ".join(whole[both[0].end :]))
+        cut = both[0].end + (len(behind[0].split()) if behind and thing(behind[2] or "") else 0)
+        first = piece(" ".join(whole[:cut]), slip, anew)
+        return None if first is None else piece(" ".join(whole[cut:]), tuple(first), anew)
     less = tuple(filter(None, (thing(w) for w in re.findall(rf"\b{LESS} (\w+)", said))))
     said = re.sub(rf"\b{LESS} (\w+)", lambda m: " " if thing(m[1]) else m[0], said)
     heard = words(said)
@@ -67,10 +73,6 @@ def piece(text: str, slip: Slip, anew: set[str]) -> list[Line] | None:
             last = lines.pop()
             return [*lines, last._replace(without=(*last.without, *less))]
         return lines
-    if len(found) > 1:  # no "and" between them: cut behind the first dish, and go on
-        cut = found[0].end
-        first = piece(" ".join(heard[:cut]), slip, anew)
-        return None if first is None else piece(" ".join(heard[cut:]), tuple(first), anew)
     dish = found[0].dish
     rest = [w for i, w in enumerate(heard) if not found[0].begin <= i < found[0].end]
     counts = [NUMBERS[w] if w in NUMBERS else int(w) for w in rest if w in NUMBERS or w.isdigit()]

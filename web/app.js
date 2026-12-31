@@ -13,7 +13,6 @@ function add(list, className, ...parts) {
   row.className = className;
   row.append(...parts);
   $(list).append(row);
-  row.scrollIntoView({ block: "nearest" });
   return row;
 }
 
@@ -55,7 +54,7 @@ function hear(letter, node) {
   if (letter.problem) $("state").textContent = `No call: ${letter.problem}.`;
   if (letter.end) $("state").textContent = "The call is over.";
   if (letter.who) {
-    add("talk", letter.who, letter.text);
+    add("talk", letter.who, letter.text).scrollIntoView({ block: "nearest" });
     $("slip").hidden = !letter.slip;
     $("slip").textContent = `On your slip: ${letter.slip}`;
   }

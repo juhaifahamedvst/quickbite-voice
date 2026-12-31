@@ -41,6 +41,13 @@ def test_the_caller_is_patient_but_not_for_ever() -> None:
     assert one.reply("So that's one paneer wrap. Is that right?") == "Yes, that's right."
 
 
+def test_what_was_crossed_out_is_no_extra_dish() -> None:
+    one = Caller(case("P13"))
+    heard = "No mango lassi, then. So that's two family rices. Is that right?"
+    one.say = []
+    assert one.reply(heard) == "No. I'd like one family rice."
+
+
 def test_the_caller_listens() -> None:
     one = Caller(case("P11"))  # the usual, but with onions this time
     assert one.right("So that's one falafel bowl. Is that right?")

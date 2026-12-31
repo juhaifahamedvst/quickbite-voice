@@ -92,6 +92,26 @@ def test_a_mad_model_cant_send_or_name_a_price() -> None:
     assert "one hundred and three dollars" in asked and not kitchen.sent
 
 
+def test_the_list_knows_what_is_vegan() -> None:
+    """In the sealed exam, the model had offered the dal soup. There's milk in it."""
+    guess = Meaning("dishes", dishes=("falafel bowl", "samosa plate", "dal soup"), by="model")
+    one, _ = talk(guess)
+    heard = say(one, "Which of your dishes are vegan?")
+    assert "dal soup" not in heard and "the family rice" in heard and "the lime soda" in heard
+
+
+def test_somebody_who_wants_no_milk() -> None:
+    one, _ = talk(Meaning("dishes", dishes=("mango lassi", "lime soda"), by="model"))
+    heard = say(one, "Have you got a cold drink without milk?")
+    assert "the lime soda" in heard and "lassi" not in heard
+
+
+def test_two_of_them_after_a_price() -> None:
+    one, _ = talk()
+    say(one, "What does the chicken wrap cost?", "Good.", "Two of them, please.")
+    assert one.slip == from_written("2 chicken wrap")
+
+
 def test_forty_wraps_are_for_a_person() -> None:
     one, kitchen = talk()
     say(one, "40 paneer wraps, please.")
