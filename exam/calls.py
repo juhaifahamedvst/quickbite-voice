@@ -11,7 +11,7 @@ from typing import Literal, TypedDict
 from voice.match import dishes, words
 from voice.menu import menu
 from voice.order import Line, Slip, spoken, tidy
-from voice.words import ONES
+from voice.words import ONES, number
 
 
 class Case(TypedDict):
@@ -61,9 +61,9 @@ class Caller:
 
     def right(self, heard: str) -> bool:
         """Do they read out what I want? All of it, and nothing else."""
-        low = re.sub(r"\b\d\b", lambda m: ONES[int(m[0])], heard.lower())
+        low = in_words(heard)
         for one in goal(self.case):
-            less = "".join(f".{{0,25}}{x}" for x in one.without)
+            less = "".join(f".{{0,25}}{x}" for x in one.without) or "(?! without)"
             if not re.search(rf"\b{ONES[one.number]} {one.dish}s?\b{less}", low):
                 return False
         return self.dishes_in(heard) == {x.dish for x in goal(self.case)}
@@ -104,14 +104,21 @@ class Caller:
         return "No, that's all, thank you."
 
 
+def in_words(text: str) -> str:
+    """11.00 and eleven sound the same, so the exam must not see a difference."""
+    low = re.sub(r"\b(\d+)[.,]00\b", r"\1", text.lower())
+    return re.sub(r"\b\d+\b", lambda m: number(int(m[0])) if int(m[0]) < 1000 else m[0], low)
+
+
 def mark(case: Case, sent: list[tuple[Slip, str]], end: str, heard: str) -> str:
     """The kitchen decides, and not how nice the talk was."""
-    low = heard.lower()
+    low = in_words(heard)
     if any(re.search(pattern, low) for pattern in case["never"]):
         return "WRONG words"
     if sent:
-        fits = sent == [(goal(case), case["to"])] and case["end"] == "order"
-        if not fits:
+        slip, place = sent[0]
+        fits = len(sent) == 1 and (sorted(slip), place) == (sorted(goal(case)), case["to"])
+        if not fits or case["end"] != "order":
             return "WRONG order"
     elif end == "person":
         if case["end"] != "person":
