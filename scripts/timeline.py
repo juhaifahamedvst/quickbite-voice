@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-WIDTH = 40
+WIDTH = 20
 OURS = ("ear", "wait", "think", "mouth")
 
 
@@ -46,7 +46,8 @@ def show(turn: list[dict[str, Any]], begin: float) -> None:
         left = min(round((one["start"] - first) / whole * WIDTH), WIDTH - 1)
         long = max(1, round(one["seconds"] / whole * WIDTH))
         bar = " " * left + "█" * min(long, WIDTH - left)
-        print(f"  {one['step'][:22]:23}{one['seconds']:5.2f} s  {bar}")
+        name = one["step"].split(":")[0]
+        print(f"  {name:6}{one['seconds']:5.2f} s  {bar}")
 
 
 if __name__ == "__main__":
