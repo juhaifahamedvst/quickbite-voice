@@ -1,5 +1,7 @@
 """The ear: Whisper, on our own computer. It only gets speech, and it knows the menu's words."""
 
+import re
+
 import numpy as np
 
 from voice.menu import menu
@@ -13,6 +15,24 @@ HINT = (  # what people say here. The most important words come last: they count
 )
 FRAMES = 100  # for each second of sound, Whisper sees 100 thin columns (Chapter 78)
 WORDS = 5  # tokens for each second. Nobody speaks faster, and a loop ends here
+
+
+def once(text: str) -> str:
+    """With a short window, Whisper sometimes writes a whole sentence twice (1 of 40). Take it once.
+
+    "No, no." stays as it is. Nobody says five words in a row twice, word for word.
+    """
+    parts = re.split(r"(?<=[.!?])\s+", text)
+    kept = parts[:1]
+    for part in parts[1:]:
+        now, before = plain(part), plain(kept[-1])
+        if len(now) < 5 or before[: len(now)] != now:
+            kept.append(part)
+    return " ".join(kept)
+
+
+def plain(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.lower())
 
 
 class Ear:
@@ -48,4 +68,4 @@ class Ear:
             max_length=min(len(self.prompt) + 10 + WORDS * needed // FRAMES, 448),
             suppress_blank=True,
         )[0]
-        return str(self.letters.decode(heard.sequences_ids[0])).strip()
+        return once(str(self.letters.decode(heard.sequences_ids[0])).strip())
