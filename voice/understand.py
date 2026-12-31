@@ -25,6 +25,7 @@ SMALL = set(  # words that don't change an order
 FOR = re.compile(  # for me, for my son, for the four of us: that isn't "four"
     r"\bfor (me|us|him|her|them|(my|the|our) (\w+ of us|(little |old )?\w+))\b"
 )
+SOUNDS_LIKE = {"to": 2, "too": 2, "for": 4}  # "To chicken wraps": the ear can't know
 AWAY = {"leave", "out", "no", "drop", "remove", "cancel", "take", "off", "dont"}
 LESS = r"(?:without|with no|no|minus|hold the|leave out the|not any)"
 
@@ -67,6 +68,8 @@ def piece(text: str, slip: Slip, again: bool) -> list[Line] | None:
     dish = found[0].dish
     rest = [w for i, w in enumerate(heard) if not found[0].begin <= i < found[0].end]
     counts = [NUMBERS[w] if w in NUMBERS else int(w) for w in rest if w in NUMBERS or w.isdigit()]
+    if not counts and found[0].begin == 1 and heard[found[0].end - 1].endswith("s"):
+        counts = [SOUNDS_LIKE[heard[0]]] if heard[0] in SOUNDS_LIKE else []
     many = max(counts, default=1)
     others = {w for w in rest if w not in SMALL and w not in NUMBERS and not w.isdigit()}
     here = [one for one in lines if one.dish == dish]
