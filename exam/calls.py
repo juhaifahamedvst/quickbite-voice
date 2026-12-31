@@ -71,7 +71,8 @@ class Caller:
 
     @staticmethod
     def dishes_in(heard: str) -> set[str]:
-        return {x.dish for x in dishes(words(heard))}
+        told = re.sub(r"\bNo [^.]*, then\.", " ", heard)  # "No mango lassi, then."
+        return {x.dish for x in dishes(words(told))}
 
     def reply(self, heard: str) -> str:
         """What I say next. Nothing: I hang up."""

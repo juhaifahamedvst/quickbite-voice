@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from typing import Literal, Protocol
 
 from voice.match import dishes, words
-from voice.menu import fee, menu
+from voice.menu import fee, menu, suits
 from voice.order import Slip, cents, changed, mark, spoken, too_many
 from voice.understand import Meaning, Reads, at_least, by_code, not_ours, thing
 from voice.words import address, money, together
@@ -170,9 +170,9 @@ class Talk:
         slip = self.slip
         if USUAL.search(low) and (last := self.kitchen.last_order()):
             slip, low = last, USUAL.sub(" ", low)
-        if one := re.search(r"\b(one of (those|them|these)|that one|it)\b", low):
-            if self.offered:  # "I'll take one of those", after we've told them the price
-                low = low.replace(one[0], f"one {self.offered}")
+        if self.offered:  # "I'll take two of those", after we've told them the price
+            low = re.sub(r"\b(\w+) of (those|them|these)\b", rf"\1 {self.offered}", low)
+            low = re.sub(r"\b(that one|it)\b", f"one {self.offered}", low)
         meaning = by_code(low, slip, again=self.asked == "yes")
         if meaning is None and slip != self.slip and not self._more_words(low):
             meaning = Meaning("slip", slip)  # only "the usual", and nothing else
@@ -187,7 +187,11 @@ class Talk:
         if meaning.kind == "person" and self.lost:  # the first time, it may be the ear's mistake
             yield from self._person("PERSON", low, PERSON)
         elif meaning.kind == "dishes":
-            yield from self._offer(meaning.dishes)
+            allowed = suits(low)  # the model chooses, and the list has the last word
+            fits = [one for one in meaning.dishes if one in allowed]
+            if re.search(r"\bvegan|\bvegetarian", low) and "?" in low:  # they want to know all
+                fits += [one for one in menu() if one in allowed and one not in fits]
+            yield from self._offer(tuple(fits or allowed))
         elif meaning.kind == "slip" and meaning.slip != self.slip:
             if not_ours(low):
                 yield NOT_OURS
@@ -275,13 +279,14 @@ class Talk:
 
     def _offer(self, fits: tuple[str, ...]) -> Iterator[str]:
         """The model has chosen the dishes. What we say about them is from the menu."""
-        self.named, self.offered = fits[:3], fits[0] if len(fits) == 1 else ""
-        parts = [
-            f"the {one}, {menu()[one].about}, for {money(menu()[one].cents)}" for one in fits[:3]
-        ]
-        yield f"We've got {together(parts, 'and')}."
+        self.named, self.offered = fits, fits[0] if len(fits) == 1 else ""
+        if len(fits) > 3:  # nobody can remember more than that. So only the names
+            yield f"We've got {together([f'the {one}' for one in fits])}."
+        else:
+            about = [(one, menu()[one].about, money(menu()[one].cents)) for one in fits]
+            yield f"We've got {together([f'the {a}, {b}, for {c}' for a, b, c in about])}."
         yield self._ask(
-            "which", "Which one would you like?" if len(parts) > 1 else "Would you like it?"
+            "which", "Which one would you like?" if len(fits) > 1 else "Would you like it?"
         )
 
     def _person(self, kind: str, text: str, reply: str) -> Iterator[str]:

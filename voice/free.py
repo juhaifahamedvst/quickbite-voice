@@ -106,6 +106,7 @@ class FreeTalk:
                 if why := problem(said):  # the last check before the voice speaks
                     self.stopped.append(f"{why}: {said}")
                     said = AGAIN
+                self.read_out = ""  # a yes to the model's own words is no yes to the slip
                 yield said
                 return
         yield AGAIN

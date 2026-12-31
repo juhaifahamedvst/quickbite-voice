@@ -9,6 +9,7 @@ dependencies = [
     "av<19",
     "fastapi>=0.170.8",
     "faster-whisper>=1.2.1",
+    "httpx>=0.29.0",
     "numpy>=2.6.0",
     "ollama>=0.6.5",
     "onnxruntime>=1.32.0",
@@ -25,8 +26,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
-    "jiwer>=4.0.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",

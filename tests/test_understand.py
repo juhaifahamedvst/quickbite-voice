@@ -14,6 +14,7 @@ from voice.understand import Brain, by_code, from_line, not_ours
         ("No, I'll take a mizala chai.", ["masala chai"]),
         ("Two penny wraps please", []),  # paneer? We don't guess, we ask
         ("Make that two dalsoupes.", ["dal soup"]),
+        ("Two dalsuits, please.", ["dal soup"]),  # it writes that so often that it's on the list
         ("two summers a plates to share", ["samosa plate"]),
         ("The same as last time, please.", []),  # with a lower line, this is a samosa plate
         ("My daughter has a mortality.", []),
@@ -30,6 +31,11 @@ def test_the_ear_makes_mistakes(heard: str, meant: list[str]) -> None:
         ("", "Two dal soups and one masala chai, please.", "2 dal soup, 1 masala chai"),
         ("", "A paneer wrap for me, and a dal soup for my wife.", "1 paneer wrap, 1 dal soup"),
         ("", "2 mango lassis for the four of us", "2 mango lassi"),
+        (
+            "",
+            "Can I have a lime soda without ice in a falafel bowl without onions?",
+            "1 lime soda no ice, 1 falafel bowl no onions",
+        ),
         ("", "To chicken wraps and one lime soda, please.", "2 chicken wrap, 1 lime soda"),
         ("", "For masala chais", "4 masala chai"),
         (
