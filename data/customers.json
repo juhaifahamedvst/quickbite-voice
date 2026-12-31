@@ -1,0 +1,10 @@
+{
+ "C-101": {"home": ["12 Palm Street", 2], "last": [["paneer wrap", 1, []], ["mango lassi", 1, []]]},
+ "C-102": {"home": ["7 Harbour Road", 5], "office": ["9 Market Square", 3], "last": [["dal soup", 2, ["cream"]]]},
+ "C-103": {"home": ["3 Mill Lane", 4], "last": []},
+ "C-104": {"home": ["28 Palm Street", 2], "last": [["family rice", 1, []], ["lime soda", 3, []]]},
+ "C-105": {"home": ["15 Harbour Road", 5], "office": ["2 Market Square", 3], "last": [["falafel bowl", 1, ["onions"]]]},
+ "C-106": {"home": ["40 Coast Road", 8], "last": [["chicken wrap", 2, []]]},
+ "C-107": {"home": ["8 Mill Lane", 4], "office": ["17 Market Square", 3], "last": [["samosa plate", 2, []], ["masala chai", 2, []]]},
+ "C-108": {"home": ["21 Coast Road", 7], "last": [["paneer wrap", 2, ["onions"]]]}
+}

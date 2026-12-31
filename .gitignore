@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.env
+pins.json
+models/
+voices/
+noise/
+traces/
+exam-result/
+backups/
+release.env
+releases.jsonl
+front/live.conf
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/

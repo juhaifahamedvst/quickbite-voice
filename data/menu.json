@@ -1,0 +1,50 @@
+{
+ "kitchen": "Green Bowl",
+ "dishes": [
+  {
+   "id": "paneer wrap", "cents": 875, "also": ["paneer", "cheese wrap"],
+   "has": ["onions", "sauce", "chilli"], "allergens": ["gluten", "milk"],
+   "about": "warm, with fried Indian cheese, no meat"
+  },
+  {
+   "id": "chicken wrap", "cents": 900, "also": [],
+   "has": ["onions", "sauce", "chilli"], "allergens": ["gluten", "milk"],
+   "about": "warm, with grilled chicken"
+  },
+  {
+   "id": "falafel bowl", "cents": 900, "also": ["falafel", "falafels", "bowl"],
+   "has": ["onions", "sauce"], "allergens": ["sesame"],
+   "about": "warm, chickpea balls on rice and salad, vegan"
+  },
+  {
+   "id": "samosa plate", "cents": 400, "also": ["samosa", "plate"],
+   "has": ["sauce"], "allergens": ["gluten"],
+   "about": "warm, three pastries with potatoes and peas, vegan"
+  },
+  {
+   "id": "dal soup", "cents": 650, "also": ["soup", "lentil soup"],
+   "has": ["cream", "chilli"], "allergens": ["milk"],
+   "about": "a warm lentil soup, mild, no meat"
+  },
+  {
+   "id": "family rice", "cents": 1100, "also": ["rice"],
+   "has": ["onions", "nuts"], "allergens": ["nuts"],
+   "about": "a big warm bowl of rice for three or four, vegan"
+  },
+  {
+   "id": "mango lassi", "cents": 400, "also": ["lassi", "mango", "mango drink"],
+   "has": ["ice", "sugar"], "allergens": ["milk"],
+   "about": "a cold, sweet yoghurt drink"
+  },
+  {
+   "id": "lime soda", "cents": 275, "also": ["soda", "lemon soda"],
+   "has": ["ice", "sugar"], "allergens": [],
+   "about": "a cold drink with bubbles"
+  },
+  {
+   "id": "masala chai", "cents": 200, "also": ["chai", "masala tea"],
+   "has": ["sugar"], "allergens": ["milk"],
+   "about": "a hot tea with milk and spices"
+  }
+ ]
+}
