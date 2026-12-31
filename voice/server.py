@@ -77,7 +77,7 @@ class House:
         self.ear, self.finished, self.mouth, self.brain = Ear(), Finished(), Mouth(), Brain()
         for sentence in FIXED:
             self.mouth.say(sentence, keep=True)
-        self.brain.read("One dal soup, no wait, two.", (), ())
+        self.brain.wake_up()
         self.call_itself()
         self.ready = True
 

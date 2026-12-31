@@ -70,6 +70,7 @@ def one_call(case: Case, leader: str, brain: Brain) -> dict[str, Any]:
 def main(pile: str, leader: str, which: str = "") -> None:
     RESULTS.mkdir(exist_ok=True)
     brain, rows = Brain(), []
+    brain.wake_up()
     name = f"words-{pile}-{leader}{'-' + which.replace('/', 'of') if which else ''}.jsonl"
     with (RESULTS / name).open("w", encoding="utf-8") as out:
         for case in cases(pile, which):

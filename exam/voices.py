@@ -35,6 +35,10 @@ def spoken(speaker: str, text: str) -> Sound:
     config = SynthesisConfig(speaker_id=who, noise_scale=0.0, noise_w_scale=0.0)
     parts = [chunk.audio_float_array for chunk in reader().synthesize(text, config)]
     sound = resample(np.concatenate(parts), reader().config.sample_rate)
+    loud = np.flatnonzero(
+        np.abs(sound) > 0.02
+    )  # Piper ends with silence, and our clock with a word
+    sound = sound[loud[0] : loud[-1] + RATE // 50]
     return sound * (0.08 / level(sound))
 
 

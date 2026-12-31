@@ -6,8 +6,9 @@ uv run python -m voice.understand "two dal soups, one of them without cream"
 import json
 import re
 import sys
-import time
-from typing import Literal, NamedTuple, Protocol
+from typing import Any, Literal, NamedTuple, Protocol
+
+import httpx
 
 from voice.match import alike, dishes, words
 from voice.menu import menu
@@ -113,6 +114,7 @@ def not_ours(text: str) -> bool:
 
 
 # --- the model ---
+PATIENCE = 12  # seconds. Nobody waits longer on a phone
 FOOD = "\n".join(f"- {d.id}: {d.about}. {d.cents / 100:.2f}" for d in menu().values())
 SYSTEM = f"""You write down orders for a kitchen. The menu:
 {FOOD}
@@ -149,8 +151,8 @@ class Brain:
     def __init__(self) -> None:
         from ollama import Client
 
-        self.client = Client(host=settings().model_host, timeout=40)
-        self.calls: list[float] = []
+        self.client = Client(host=settings().model_host, timeout=PATIENCE)
+        self.first = Client(host=settings().model_host, timeout=300)
         self.start = [{"role": "system", "content": SYSTEM}]
         for slip, text, answer in EXAMPLES:
             self.start += [
@@ -158,20 +160,29 @@ class Brain:
                 {"role": "assistant", "content": json.dumps(answer)},
             ]
 
+    def wake_up(self) -> None:
+        """The model comes from the disk and reads its long prompt. That may take minutes."""
+        self._line([*self.start, {"role": "user", "content": ask("", "Hello.")}], self.first)
+
     def read(self, text: str, slip: Slip, named: tuple[str, ...]) -> Meaning:
+        """If the model is away or too slow, the talk goes on without it."""
         about = f" (we were just talking about: {', '.join(named)})" if named else ""
         question = {"role": "user", "content": ask(written(slip), text + about)}
-        started = time.perf_counter()
-        reply = self.client.chat(
+        try:
+            return from_line(self._line([*self.start, question], self.client))
+        except httpx.HTTPError, ConnectionError:
+            return Meaning("unclear", by="nobody")
+
+    def _line(self, messages: list[dict[str, str]], client: Any) -> str:
+        reply = client.chat(
             settings().model,
-            [*self.start, question],
+            messages,
             format=FORM,
-            keep_alive="60m",
+            keep_alive=-1,
             options={"temperature": 0, "seed": 7, "num_ctx": 4096, "num_predict": 80}
             | ({"num_thread": settings().model_threads} if settings().model_threads else {}),
         )
-        self.calls.append(time.perf_counter() - started)
-        return from_line(reply.message.content or "")
+        return reply.message.content or ""
 
 
 def from_line(raw: str) -> Meaning:

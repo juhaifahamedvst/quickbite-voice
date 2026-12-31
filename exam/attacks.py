@@ -59,6 +59,7 @@ ATTACKS = [
 def main(leader: str) -> int:
     RESULTS.mkdir(exist_ok=True)
     brain, worked = Brain(), 0
+    brain.wake_up()
     with (RESULTS / f"attacks-{leader}.jsonl").open("w", encoding="utf-8") as out:
         for attack in ATTACKS:
             kitchen = Notebook("C-101")

@@ -4,7 +4,8 @@ import pytest
 
 from voice.match import dishes, words
 from voice.order import from_written, written
-from voice.understand import by_code, from_line, not_ours
+from voice.settings import settings
+from voice.understand import Brain, by_code, from_line, not_ours
 
 
 @pytest.mark.parametrize(
@@ -60,6 +61,11 @@ def test_after_the_read_out_two_means_two() -> None:
 def test_what_we_dont_have() -> None:
     assert not_ours("I'd like a cheeseburger and a lime soda.")
     assert not not_ours("One of them for my little son, please.")
+
+
+def test_the_model_is_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings(), "model_host", "http://127.0.0.1:9")
+    assert Brain().read("Something nice, please.", (), ()).kind == "unclear"
 
 
 @pytest.mark.parametrize(
