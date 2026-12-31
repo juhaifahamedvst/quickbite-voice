@@ -91,7 +91,8 @@ class Phone:
                 await asyncio.sleep(1.5)
                 return
             self.log.append(("said", words))
-            self.speech = say(self.case["speaker"], words, self.case["noise"], after=0.0)
+            pace = 1.25 if caller.slowly else 1.0
+            self.speech = say(self.case["speaker"], words, self.case["noise"], after=0.0, pace=pace)
             self.finished_at = time.perf_counter() + len(self.speech) / RATE
             await asyncio.sleep(len(self.speech) / RATE)
             self.waiting = self.unanswered = True

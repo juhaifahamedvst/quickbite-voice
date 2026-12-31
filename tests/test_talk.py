@@ -115,6 +115,14 @@ def test_three_times_not_understood() -> None:
     assert one.end == "person" and kitchen.notes
 
 
+def test_a_garbled_question_gets_a_second_chance() -> None:
+    """The ear wrote "It's rumok in the dal soup". The model thought that this was a complaint."""
+    one, kitchen = talk(Meaning("person", by="model"), Meaning("person", by="model"))
+    assert "I didn't get that" in say(one, "It's rumok in the dal soup.") and not kitchen.notes
+    say(one, "It's rumok in the dal soup.")
+    assert one.end == "person" and kitchen.notes
+
+
 def test_silence() -> None:
     one, _ = talk()
     say(one, "A dal soup.")

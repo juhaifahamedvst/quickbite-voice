@@ -178,7 +178,7 @@ class Talk:
             meaning = self.brain.read(low, slip, self.named)
         meaning = meaning or Meaning("unclear")
         self.by.append(meaning.by)
-        if meaning.kind == "person":
+        if meaning.kind == "person" and self.lost:  # the first time, it may be the ear's mistake
             yield from self._person("PERSON", low, PERSON)
         elif meaning.kind == "dishes":
             yield from self._offer(meaning.dishes)

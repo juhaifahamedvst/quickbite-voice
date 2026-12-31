@@ -32,6 +32,11 @@ def test_the_ear_makes_mistakes(heard: str, meant: list[str]) -> None:
         ("", "2 mango lassis for the four of us", "2 mango lassi"),
         ("", "To chicken wraps and one lime soda, please.", "2 chicken wrap, 1 lime soda"),
         ("", "For masala chais", "4 masala chai"),
+        (
+            "",
+            "Masala chai is for the four of us in two samosa plates to share.",
+            "1 masala chai, 2 samosa plate",
+        ),
         ("", "A paneer wrap for my son", "1 paneer wrap"),
         ("", "A dal soup without cream or chilli", None),
         (

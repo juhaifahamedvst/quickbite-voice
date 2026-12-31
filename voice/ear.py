@@ -6,7 +6,11 @@ from voice.menu import menu
 from voice.settings import settings
 from voice.sound import RATE, Sound
 
-HINT = f" An order at QuickBite: {', '.join(menu())}, without onions, no sugar."
+HINT = (  # what people say here. The most important words come last: they count most
+    " QuickBite, what would you like? Two samosa plates, a masala chai,"
+    f" {', '.join(menu())}, without onions, no sugar."
+    " What drinks have you got? Is there milk in it? A nut allergy."
+)
 FRAMES = 100  # for each second of sound, Whisper sees 100 thin columns (Chapter 78)
 WORDS = 5  # tokens for each second. Nobody speaks faster, and a loop ends here
 

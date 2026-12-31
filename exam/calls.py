@@ -58,6 +58,7 @@ class Caller:
         self.wish = f"I'd like {spoken(goal(case))}"
         self.wish += ", to my office." if case["to"] == "office" else "."
         self.last, self.again = "", 0
+        self.slowly = False  # who has to say it again says it more slowly
 
     def right(self, heard: str) -> bool:
         """Do they read out what I want? All of it, and nothing else."""
@@ -78,9 +79,10 @@ class Caller:
         return self.last
 
     def _next(self, heard: str) -> str:
+        self.slowly = "didn't get that" in heard
         if "goodbye" in heard.lower() or self.again > 2:
             return ""
-        if "didn't get that" in heard and self.last:
+        if self.slowly and self.last:
             self.again += 1
             return self.last
         if self.say:

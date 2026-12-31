@@ -21,7 +21,7 @@ SMALL = set(  # words that don't change an order
     "hello hi hey please thanks thank you um uh er ah oh okay ok so well then also plus too and"
     " i id ill we well like love want need would could can may will have has take get got give me"
     " us order some the of with my it to go share here just add that thats be nice yes yeah"
-    " everybody everyone at for".split()
+    " everybody everyone at for in is".split()
 )
 FOR = re.compile(  # for me, for my son, for the four of us: that isn't "four"
     r"\bfor (me|us|him|her|them|(my|the|our) (\w+ of us|(little |old )?\w+))\b"
@@ -64,8 +64,10 @@ def piece(text: str, slip: Slip, again: bool) -> list[Line] | None:
             last = lines.pop()
             return [*lines, last._replace(without=(*last.without, *less))]
         return lines
-    if len(found) > 1:
-        return None
+    if len(found) > 1:  # no "and" between them: cut behind the first dish, and go on
+        cut = found[0].end
+        first = piece(" ".join(heard[:cut]), slip, again)
+        return None if first is None else piece(" ".join(heard[cut:]), tuple(first), again)
     dish = found[0].dish
     rest = [w for i, w in enumerate(heard) if not found[0].begin <= i < found[0].end]
     counts = [NUMBERS[w] if w in NUMBERS else int(w) for w in rest if w in NUMBERS or w.isdigit()]
